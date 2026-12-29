@@ -76,6 +76,17 @@ function truncateBody(body: string) {
   return body
 }
 
+function warnIfTypeNotApplied(issue: object, expectedType: string) {
+  if (!expectedType) return
+  // GitHub silently drops the type when the token lacks push access.
+  const actualType = (issue as {type?: {name?: string} | null}).type?.name
+  if (actualType?.toLowerCase() !== expectedType.toLowerCase()) {
+    core.warning(
+      `Issue type '${expectedType}' was not applied. The token needs push access to the repository to set the issue type.`
+    )
+  }
+}
+
 async function run(): Promise<void> {
   try {
     await validateSubscription()
@@ -87,7 +98,8 @@ async function run(): Promise<void> {
       title: core.getInput('title'),
       contentFilepath: core.getInput('content-filepath'),
       labels: utils.getInputAsArray('labels'),
-      assignees: utils.getInputAsArray('assignees')
+      assignees: utils.getInputAsArray('assignees'),
+      type: core.getInput('type')
     }
     core.debug(`Inputs: ${inspect(inputs)}`)
 
@@ -116,14 +128,16 @@ async function run(): Promise<void> {
       const issueNumber = await (async (): Promise<number> => {
         if (inputs.issueNumber) {
           // Update an existing issue
-          await octokit.rest.issues.update({
+          const {data: issue} = await octokit.rest.issues.update({
             owner: owner,
             repo: repo,
             issue_number: inputs.issueNumber,
             title: inputs.title,
-            body: fileContent
+            body: fileContent,
+            type: inputs.type || undefined
           })
           core.info(`Updated issue #${inputs.issueNumber}`)
+          warnIfTypeNotApplied(issue, inputs.type)
           return inputs.issueNumber
         } else {
           // Create an issue
@@ -131,9 +145,11 @@ async function run(): Promise<void> {
             owner: owner,
             repo: repo,
             title: inputs.title,
-            body: fileContent
+            body: fileContent,
+            type: inputs.type || undefined
           })
           core.info(`Created issue #${issue.number}`)
+          warnIfTypeNotApplied(issue, inputs.type)
           return issue.number
         }
       })()

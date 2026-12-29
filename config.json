@@ -5,8 +5,8 @@
   "action_type": "node",
   "upstream": {
     "repository": "peter-evans/create-issue-from-file",
-    "synced_tag": "v6.0.0",
-    "synced_commit": "fca9117c27cdc29c6c4db3b86c48e4115a786710",
+    "synced_tag": "v6.1.0",
+    "synced_commit": "317443de07254248210a7c9e4ecd6633ed4822fa",
     "archived": false
   },
   "build": {

@@ -1,4 +1,5 @@
 import * as core from '@actions/core'
+import axios, {isAxiosError} from 'axios'
 import * as github from '@actions/github'
 import * as fs from 'fs'
 import * as utils from './utils'
@@ -19,49 +20,34 @@ async function validateSubscription(): Promise<void> {
     'https://docs.stepsecurity.io/actions/stepsecurity-maintained-actions'
 
   core.info('')
-  core.info('\u001B[1;36mStepSecurity Maintained Action\u001B[0m')
+  core.info('\u001b[1;36mStepSecurity Maintained Action\u001b[0m')
   core.info(`Secure drop-in replacement for ${upstream}`)
-  if (repoPrivate === false) {
-    core.info('\u001B[32m\u2713 Free for public repositories\u001B[0m')
-  }
-  core.info(`\u001B[36mLearn more:\u001B[0m ${docsUrl}`)
+  if (repoPrivate === false)
+    core.info('\u001b[32m\u2713 Free for public repositories\u001b[0m')
+  core.info(`\u001b[36mLearn more:\u001b[0m ${docsUrl}`)
   core.info('')
 
   if (repoPrivate === false) return
 
   const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com'
-  const body: {action: string; ghes_server?: string} = {action: action || ''}
-
-  if (serverUrl !== 'https://github.com') {
-    body.ghes_server = serverUrl
-  }
-
+  const body: Record<string, string> = {action: action || ''}
+  if (serverUrl !== 'https://github.com') body.ghes_server = serverUrl
   try {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 3000)
-
-    const response = await fetch(
+    await axios.post(
       `https://agent.api.stepsecurity.io/v1/github/${process.env.GITHUB_REPOSITORY}/actions/maintained-actions-subscription`,
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(body),
-        signal: controller.signal
-      }
+      body,
+      {timeout: 3000}
     )
-
-    clearTimeout(timeoutId)
-
-    if (response.status === 403) {
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 403) {
       core.error(
-        '\u001B[1;31mThis action requires a StepSecurity subscription for private repositories.\u001B[0m'
+        `\u001b[1;31mThis action requires a StepSecurity subscription for private repositories.\u001b[0m`
       )
       core.error(
-        `\u001B[31mLearn how to enable a subscription: ${docsUrl}\u001B[0m`
+        `\u001b[31mLearn how to enable a subscription: ${docsUrl}\u001b[0m`
       )
       process.exit(1)
     }
-  } catch {
     core.info('Timeout or API not reachable. Continuing to next step.')
   }
 }
@@ -76,6 +62,17 @@ function truncateBody(body: string) {
   return body
 }
 
+function warnIfTypeNotApplied(issue: object, expectedType: string) {
+  if (!expectedType) return
+  // GitHub silently drops the type when the token lacks push access.
+  const actualType = (issue as {type?: {name?: string} | null}).type?.name
+  if (actualType?.toLowerCase() !== expectedType.toLowerCase()) {
+    core.warning(
+      `Issue type '${expectedType}' was not applied. The token needs push access to the repository to set the issue type.`
+    )
+  }
+}
+
 async function run(): Promise<void> {
   try {
     await validateSubscription()
@@ -87,7 +84,8 @@ async function run(): Promise<void> {
       title: core.getInput('title'),
       contentFilepath: core.getInput('content-filepath'),
       labels: utils.getInputAsArray('labels'),
-      assignees: utils.getInputAsArray('assignees')
+      assignees: utils.getInputAsArray('assignees'),
+      type: core.getInput('type')
     }
     core.debug(`Inputs: ${inspect(inputs)}`)
 
@@ -116,14 +114,16 @@ async function run(): Promise<void> {
       const issueNumber = await (async (): Promise<number> => {
         if (inputs.issueNumber) {
           // Update an existing issue
-          await octokit.rest.issues.update({
+          const {data: issue} = await octokit.rest.issues.update({
             owner: owner,
             repo: repo,
             issue_number: inputs.issueNumber,
             title: inputs.title,
-            body: fileContent
+            body: fileContent,
+            type: inputs.type || undefined
           })
           core.info(`Updated issue #${inputs.issueNumber}`)
+          warnIfTypeNotApplied(issue, inputs.type)
           return inputs.issueNumber
         } else {
           // Create an issue
@@ -131,9 +131,11 @@ async function run(): Promise<void> {
             owner: owner,
             repo: repo,
             title: inputs.title,
-            body: fileContent
+            body: fileContent,
+            type: inputs.type || undefined
           })
           core.info(`Created issue #${issue.number}`)
+          warnIfTypeNotApplied(issue, inputs.type)
           return issue.number
         }
       })()

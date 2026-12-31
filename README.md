@@ -14,27 +14,29 @@ If the file does not exist the action exits silently.
 ## Usage
 
 ```yml
-  - name: Create Issue From File
-    uses: step-security/create-issue-from-file@v6
-    with:
-      title: An example issue
-      content-filepath: ./example-content/output.md
-      labels: |
-        report
-        automated issue
+      - name: Create Issue From File
+        uses: step-security/create-issue-from-file@v6
+        with:
+          title: An example issue
+          content-filepath: ./example-content/output.md
+          labels: |
+            report
+            automated issue
+          type: Bug
 ```
 
 ### Action inputs
 
-| Name               | Description                                                                                                                          | Default            |
-|--------------------|--------------------------------------------------------------------------------------------------------------------------------------|--------------------|
-| `token`            | `GITHUB_TOKEN` or a `repo` scoped [PAT](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) | `GITHUB_TOKEN`     |
-| `repository`       | The target GitHub repository                                                                                                         | Current repository |
-| `issue-number`     | The issue number of an existing issue to update                                                                                      |                    |
-| `title`            | (**required**) The title of the issue                                                                                                |                    |
-| `content-filepath` | The file path to the issue content                                                                                                   |                    |
-| `labels`           | A comma or newline-separated list of labels                                                                                          |                    |
-| `assignees`        | A comma or newline-separated list of assignees (GitHub usernames)                                                                    |                    |
+| Name | Description | Default |
+| --- | --- | --- |
+| `token` | `GITHUB_TOKEN` or a `repo` scoped [PAT](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) | `GITHUB_TOKEN` |
+| `repository` | The target GitHub repository | Current repository |
+| `issue-number` | The issue number of an existing issue to update | |
+| `title` | (**required**) The title of the issue | |
+| `content-filepath` | The file path to the issue content | |
+| `labels` | A comma or newline-separated list of labels | |
+| `assignees` | A comma or newline-separated list of assignees (GitHub usernames) | |
+| `type` | The name of an [issue type](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-types) to set on the issue. The token needs push access to the repository, otherwise GitHub silently ignores the type and the action logs a warning. When updating an issue, omitting this input leaves the existing type unchanged. | |
 
 ### Outputs
 

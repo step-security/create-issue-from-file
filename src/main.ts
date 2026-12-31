@@ -5,7 +5,7 @@ import * as fs from 'fs'
 import * as utils from './utils'
 import {inspect} from 'util'
 
-async function validateSubscription() {
+async function validateSubscription(): Promise<void> {
   const eventPath = process.env.GITHUB_EVENT_PATH
   let repoPrivate: boolean | undefined
 

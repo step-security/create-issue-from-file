@@ -1,10 +1,11 @@
 import * as core from '@actions/core'
+import axios, {isAxiosError} from 'axios'
 import * as github from '@actions/github'
 import * as fs from 'fs'
 import * as utils from './utils'
 import {inspect} from 'util'
 
-async function validateSubscription(): Promise<void> {
+async function validateSubscription() {
   const eventPath = process.env.GITHUB_EVENT_PATH
   let repoPrivate: boolean | undefined
 
@@ -19,49 +20,34 @@ async function validateSubscription(): Promise<void> {
     'https://docs.stepsecurity.io/actions/stepsecurity-maintained-actions'
 
   core.info('')
-  core.info('\u001B[1;36mStepSecurity Maintained Action\u001B[0m')
+  core.info('\u001b[1;36mStepSecurity Maintained Action\u001b[0m')
   core.info(`Secure drop-in replacement for ${upstream}`)
-  if (repoPrivate === false) {
-    core.info('\u001B[32m\u2713 Free for public repositories\u001B[0m')
-  }
-  core.info(`\u001B[36mLearn more:\u001B[0m ${docsUrl}`)
+  if (repoPrivate === false)
+    core.info('\u001b[32m\u2713 Free for public repositories\u001b[0m')
+  core.info(`\u001b[36mLearn more:\u001b[0m ${docsUrl}`)
   core.info('')
 
   if (repoPrivate === false) return
 
   const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com'
-  const body: {action: string; ghes_server?: string} = {action: action || ''}
-
-  if (serverUrl !== 'https://github.com') {
-    body.ghes_server = serverUrl
-  }
-
+  const body: Record<string, string> = {action: action || ''}
+  if (serverUrl !== 'https://github.com') body.ghes_server = serverUrl
   try {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 3000)
-
-    const response = await fetch(
+    await axios.post(
       `https://agent.api.stepsecurity.io/v1/github/${process.env.GITHUB_REPOSITORY}/actions/maintained-actions-subscription`,
-      {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(body),
-        signal: controller.signal
-      }
+      body,
+      {timeout: 3000}
     )
-
-    clearTimeout(timeoutId)
-
-    if (response.status === 403) {
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 403) {
       core.error(
-        '\u001B[1;31mThis action requires a StepSecurity subscription for private repositories.\u001B[0m'
+        `\u001b[1;31mThis action requires a StepSecurity subscription for private repositories.\u001b[0m`
       )
       core.error(
-        `\u001B[31mLearn how to enable a subscription: ${docsUrl}\u001B[0m`
+        `\u001b[31mLearn how to enable a subscription: ${docsUrl}\u001b[0m`
       )
       process.exit(1)
     }
-  } catch {
     core.info('Timeout or API not reachable. Continuing to next step.')
   }
 }
